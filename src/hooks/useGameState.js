@@ -306,23 +306,26 @@ function gameReducer(state, action) {
       const clientIdx = state.clients.findIndex(c => c.id === state.currentClientId)
       const client = state.clients[clientIdx]
       const newClients = [...state.clients]
-      newClients[clientIdx] = { ...client, renewalProbability: 100, status: 'pending' }
+      newClients[clientIdx] = { ...client, renewalProbability: 100, status: 'renewed' }
       const newLives = Math.min(3, state.lives + 1)
       const renewedCount = newClients.filter(c => c.status === 'renewed').length
       const churnedCount = newClients.filter(c => c.status === 'churned').length
+      const allDone = renewedCount + churnedCount === clients.length
       localStorage.setItem(KAITLIN_KEY, 'true')
       return {
         ...state,
         clients: newClients,
         lives: newLives,
+        totalPoints: state.totalPoints + 100,
         powerUps: { ...state.powerUps, bigGunsUsed: true },
         kaitlinUsedThisSession: true,
         showPowerUpAnimation: 'kaitlin',
-        screen: 'chapter',
+        screen: 'renewal_won',
         renewedCount,
         churnedCount,
-        runComplete: false,
+        runComplete: allDone,
         shakeScreen: false,
+        timMultiYear: false,
       }
     }
 
