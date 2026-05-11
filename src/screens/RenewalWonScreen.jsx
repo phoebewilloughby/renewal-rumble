@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import confetti from 'canvas-confetti'
 import { clients } from '../data/clients'
+import { useAudio } from '../hooks/useAudio'
 import TickerTape from '../components/TickerTape'
 
 export default function RenewalWonScreen({ state, dispatch }) {
   const { currentClientId, totalPoints, renewedCount, churnedCount, timMultiYear, settings } = state
+  const { play } = useAudio(settings.soundOn)
   const clientMeta = clients.find(c => c.id === currentClientId)
   const clientState = state.clients.find(c => c.id === currentClientId)
   const allDone = renewedCount + churnedCount === 5
@@ -13,6 +15,7 @@ export default function RenewalWonScreen({ state, dispatch }) {
   const target = totalPoints
 
   useEffect(() => {
+    play('renewal')
     if (!settings.reduceMotion) {
       confetti({
         particleCount: 150,

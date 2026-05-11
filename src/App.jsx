@@ -28,6 +28,11 @@ function SettingsPanel({ settings, dispatch, onClose }) {
         </div>
         <div className="px-6 py-4 space-y-4">
           <ToggleRow
+            label="Sound Effects"
+            value={settings.soundOn}
+            onToggle={() => dispatch({ type: 'TOGGLE_SOUND' })}
+          />
+          <ToggleRow
             label="Scanlines (CRT Effect)"
             value={settings.scanlinesOn}
             onToggle={() => dispatch({ type: 'TOGGLE_SCANLINES' })}
@@ -106,6 +111,7 @@ export default function App() {
           clientId={currentClientId}
           onDismiss={() => dispatch({ type: 'DISMISS_POWERUP_ANIMATION' })}
           reduceMotion={settings.reduceMotion}
+          soundOn={settings.soundOn}
         />
       )}
     </div>

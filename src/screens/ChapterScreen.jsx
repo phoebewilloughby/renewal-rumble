@@ -4,6 +4,7 @@ import CoachingModal from '../components/CoachingModal'
 import VibesMeter from '../components/VibesMeter'
 import TickerTape from '../components/TickerTape'
 import { clients } from '../data/clients'
+import { useAudio } from '../hooks/useAudio'
 import latticeScenarios from '../data/scenarios/lattice'
 import nimbusScenarios from '../data/scenarios/nimbus'
 import apexScenarios from '../data/scenarios/apex'
@@ -30,7 +31,7 @@ const CHAPTER_SUBTITLES = {
   1: 'First impressions count. Build trust, spot signals.',
   2: 'Quality over quantity. Set them up to win.',
   3: 'Live. Move fast. Fix problems before they know they exist.',
-  4: 'The follow-up window is closing. Don\'t let momentum die.',
+  4: "The follow-up window is closing. Don't let momentum die.",
   5: 'BOSS BATTLE — Close the deal or lose the client.',
 }
 
@@ -41,16 +42,26 @@ const ANSWER_COLORS = {
   trap: '#FF2A4D',
 }
 
+const SOUND_MAP = {
+  optimal: 'correct',
+  acceptable: 'acceptable',
+  suboptimal: 'wrong',
+  trap: 'trap',
+}
+
 export default function ChapterScreen({ state, dispatch }) {
   const {
     currentClientId, currentChapter, currentScenarioIndex,
     showCoaching, coachingText, coachingAnswerType, settings,
-    powerUps, shakeScreen,
+    powerUps, shakeScreen, combo,
   } = state
 
+  const { play } = useAudio(settings.soundOn)
+
   const [selectedAnswer, setSelectedAnswer] = useState(null)
+  const [shuffledAnswers, setShuffledAnswers] = useState([])
   const [eliminatedIndexes, setEliminatedIndexes] = useState([])
-  const [revealedOptimal, setRevealedOptimal] = useState(null) // index of optimal answer for Kristan
+  const [revealedOptimal, setRevealedOptimal] = useState(null)
   const [joePending, setJoePending] = useState(false)
   const [kristanPending, setKristanPending] = useState(false)
   const [countdown, setCountdown] = useState(null)
@@ -82,14 +93,23 @@ export default function ChapterScreen({ state, dispatch }) {
     return () => clearTimeout(t)
   }, [countdown, countdownActive, showCoaching])
 
-  // Reset per scenario
+  // Shuffle answers + reset UI state on each new scenario
   useEffect(() => {
+    if (!scenario?.answers) return
     setSelectedAnswer(null)
     setEliminatedIndexes([])
     setRevealedOptimal(null)
     setJoePending(false)
     setKristanPending(false)
-  }, [currentScenarioIndex, currentChapter])
+    const arr = [...scenario.answers]
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[arr[i], arr[j]] = [arr[j], arr[i]]
+    }
+    setShuffledAnswers(arr)
+  }, [scenario?.id])
+
+  const displayAnswers = shuffledAnswers.length > 0 ? shuffledAnswers : (scenario?.answers || [])
 
   // Keyboard shortcuts
   const handleKeyDown = useCallback((e) => {
@@ -100,11 +120,11 @@ export default function ChapterScreen({ state, dispatch }) {
     if (selectedAnswer !== null) return
     if (['1','2','3','4'].includes(e.key)) {
       const idx = parseInt(e.key) - 1
-      if (scenario?.answers?.[idx] && !eliminatedIndexes.includes(idx)) {
+      if (shuffledAnswers[idx] && !eliminatedIndexes.includes(idx)) {
         handleAnswer(idx)
       }
     }
-  }, [showCoaching, selectedAnswer, scenario, eliminatedIndexes])
+  }, [showCoaching, selectedAnswer, shuffledAnswers, eliminatedIndexes])
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)
@@ -116,9 +136,7 @@ export default function ChapterScreen({ state, dispatch }) {
       dispatch({ type: 'USE_HELEN' })
     } else if (id === 'joe') {
       if (powerUps.joeUsed || powerUps.phoneCalls <= 0) return
-      // Eliminate worst 2 answers
-      const answers = scenario?.answers || []
-      const sorted = answers
+      const sorted = displayAnswers
         .map((a, i) => ({ i, delta: a.probabilityDelta }))
         .sort((a, b) => a.delta - b.delta)
       const toEliminate = sorted.slice(0, 2).map(s => s.i)
@@ -127,8 +145,7 @@ export default function ChapterScreen({ state, dispatch }) {
       dispatch({ type: 'USE_JOE' })
     } else if (id === 'kristan') {
       if (powerUps.kristanUsed || powerUps.phoneCalls <= 0) return
-      const answers = scenario?.answers || []
-      const optimalIdx = answers.findIndex(a => a.type === 'optimal')
+      const optimalIdx = displayAnswers.findIndex(a => a.type === 'optimal')
       setRevealedOptimal(optimalIdx)
       setKristanPending(true)
       dispatch({ type: 'USE_KRISTAN' })
@@ -149,8 +166,11 @@ export default function ChapterScreen({ state, dispatch }) {
   const handleAnswer = (idx) => {
     if (selectedAnswer !== null) return
     if (eliminatedIndexes.includes(idx)) return
-    const answer = scenario.answers[idx]
+    const answer = displayAnswers[idx]
     setSelectedAnswer(idx)
+
+    play(SOUND_MAP[answer.type] || 'wrong')
+    if (answer.type === 'optimal' && combo >= 2) play('combo')
 
     const isHiddenTrait = scenario.optionalHook && checkHiddenTrait(scenario, clientMeta)
 
@@ -170,17 +190,13 @@ export default function ChapterScreen({ state, dispatch }) {
 
     const prob = clientState?.renewalProbability ?? 0
 
-    // Check churn condition
     if (prob <= 0) {
       dispatch({ type: 'CLIENT_CHURNED' })
       return
     }
 
-    // Check if chapter complete
     if (currentScenarioIndex >= chapterScenarios.length - 1) {
-      // Chapter done
       if (currentChapter === 5) {
-        // End of boss battle
         if (prob > 50) {
           dispatch({ type: 'CLIENT_RENEWED' })
         } else {
@@ -197,7 +213,6 @@ export default function ChapterScreen({ state, dispatch }) {
   }
 
   if (!scenario) {
-    // Fallback if no scenarios yet — shouldn't happen in prod
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ paddingTop: '70px' }}>
         <div className="text-center opacity-60">
@@ -326,12 +341,11 @@ export default function ChapterScreen({ state, dispatch }) {
 
         {/* Answers */}
         <div className="space-y-3 mb-6">
-          {scenario.answers.map((answer, idx) => {
+          {displayAnswers.map((answer, idx) => {
             const isEliminated = eliminatedIndexes.includes(idx)
             const isSelected = selectedAnswer === idx
             const isOptimalHint = revealedOptimal === idx
             const isRevealed = selectedAnswer !== null
-            const isOptimal = answer.type === 'optimal'
             const color = isRevealed
               ? ANSWER_COLORS[answer.type]
               : isOptimalHint

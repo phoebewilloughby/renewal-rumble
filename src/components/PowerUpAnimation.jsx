@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { powerUps } from '../data/clients'
+import { useAudio } from '../hooks/useAudio'
 
 const WAR_STORIES = {
   lattice: "I've seen this exact play with a burned-out PE firm in 2019. We sent three-page emails. They churned. One line. Action item. Done. That's what wins here.",
@@ -57,14 +58,16 @@ const ACTIVATION_CONFIGS = {
   },
 }
 
-export default function PowerUpAnimation({ powerUpId, clientId, onDismiss, reduceMotion }) {
+export default function PowerUpAnimation({ powerUpId, clientId, onDismiss, reduceMotion, soundOn }) {
   const [phase, setPhase] = useState(1) // 1=enter, 2=hold, 3=exit
   const [warStory, setWarStory] = useState('')
+  const { play } = useAudio(soundOn)
 
   const cfg = ACTIVATION_CONFIGS[powerUpId] || {}
   const charData = powerUps.find(p => p.id === powerUpId)
 
   useEffect(() => {
+    play(powerUpId === 'kaitlin' ? 'kaitlin' : 'powerUp')
     if (powerUpId === 'kristan' && clientId) {
       setWarStory(WAR_STORIES[clientId] || WAR_STORIES.apex)
     }

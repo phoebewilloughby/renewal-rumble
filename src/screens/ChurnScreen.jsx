@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { clients } from '../data/clients'
+import { useAudio } from '../hooks/useAudio'
 import TickerTape from '../components/TickerTape'
 
 const AUTOPSIES = {
@@ -12,9 +13,14 @@ const AUTOPSIES = {
 
 export default function ChurnScreen({ state, dispatch }) {
   const { currentClientId, lives, settings } = state
+  const { play } = useAudio(settings.soundOn)
   const clientMeta = clients.find(c => c.id === currentClientId)
   const autopsy = AUTOPSIES[currentClientId] || 'The client lost confidence in the value of the platform.'
-  const isGameOver = lives <= 0
+  const canUseKaitlin = !state.powerUps.bigGunsUsed && !state.kaitlinUsedThisSession
+
+  useEffect(() => {
+    play('lifeLost')
+  }, [])
 
   return (
     <div
@@ -80,6 +86,38 @@ export default function ChurnScreen({ state, dispatch }) {
             {autopsy}
           </p>
         </div>
+
+        {/* Kaitlin override — last resort */}
+        {canUseKaitlin && (
+          <div className="w-full">
+            <div
+              className="font-game mb-2 text-center"
+              style={{ color: '#FFB800', fontSize: '8px', opacity: 0.7 }}
+            >
+              WAIT — YOU HAVE ONE LAST OPTION
+            </div>
+            <button
+              onClick={() => dispatch({ type: 'KAITLIN_REVERSE_CHURN' })}
+              className="font-game w-full px-6 py-4 rounded-lg transition-all hover:scale-105 active:scale-95"
+              style={{
+                background: 'linear-gradient(135deg, #1a1400 0%, #2a2200 100%)',
+                color: '#FFB800',
+                fontSize: '11px',
+                border: '2px solid #FFB800',
+                boxShadow: '0 0 30px #FFB80044',
+                letterSpacing: '0.05em',
+              }}
+            >
+              ⚡ KAITLIN'S EXECUTIVE OVERRIDE
+            </button>
+            <p
+              className="text-center mt-2 opacity-40"
+              style={{ fontFamily: 'Inter', fontSize: '11px' }}
+            >
+              Once per session · Saves the client · Restores a life
+            </p>
+          </div>
+        )}
 
         {/* Continue */}
         <button

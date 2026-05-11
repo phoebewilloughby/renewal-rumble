@@ -1,17 +1,20 @@
 import { useState, useEffect } from 'react'
 import confetti from 'canvas-confetti'
 import { saveScore } from '../hooks/useGameState'
+import { useAudio } from '../hooks/useAudio'
 import TickerTape from '../components/TickerTape'
 import { clients } from '../data/clients'
 
 export default function EndOfRunScreen({ state, dispatch }) {
   const { renewedCount, churnedCount, totalPoints, lives, settings, comboMax } = state
+  const { play } = useAudio(settings.soundOn)
   const isVictory = renewedCount >= 3
   const isPerfect = renewedCount === 5
   const [initials, setInitials] = useState('')
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
+    if (!isVictory) play('gameOver')
     if (isVictory && !settings.reduceMotion) {
       confetti({ particleCount: 200, spread: 100, origin: { y: 0.4 },
         colors: ['#FFB800', '#00FF88', '#FF3D8B'] })
